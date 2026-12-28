@@ -33,13 +33,14 @@ mod platform {
         SetFocus, VK_BACK, VK_DOWN, VK_ESCAPE, VK_RETURN, VK_UP,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetSystemMetrics,
-        KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW,
+        CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowW, GetMessageW,
+        GetSystemMetrics, KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW,
         SetForegroundWindow, SetLayeredWindowAttributes, SetTimer, SetWindowPos, ShowWindow,
         TranslateMessage, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, LWA_COLORKEY,
         MSG, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE,
-        WM_CHAR, WM_DESTROY, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-        WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        WM_CHAR, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_MOUSEMOVE,
+        WM_MOUSEWHEEL, WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST, WS_POPUP,
     };
 
     const WM_APP_SEARCH_DONE: u32 = 0x8000 + 2;
@@ -201,6 +202,17 @@ mod platform {
             .into();
 
         let class_name: Vec<u16> = "MusicControlOverlayClass\0".encode_utf16().collect();
+
+        // Single-instance handoff: cleanly close any already-running music-control overlay
+        // so multiple instances never compete over the global WH_KEYBOARD_LL hook.
+        if let Ok(existing) = unsafe { FindWindowW(PCWSTR(class_name.as_ptr()), PCWSTR::null()) } {
+            if !existing.0.is_null() {
+                unsafe {
+                    let _ = PostMessageW(existing, WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
+                thread::sleep(std::time::Duration::from_millis(80));
+            }
+        }
         let wc = WNDCLASSEXW {
             cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
             style: CS_HREDRAW | CS_VREDRAW,
