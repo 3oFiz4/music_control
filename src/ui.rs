@@ -2,13 +2,14 @@
 
 #[cfg(windows)]
 mod platform {
+    use crate::browser::replace_playing_music_tab;
     use crate::config::{Config, ListDirection, MusicDomain, RgbColor};
     use crate::hotkey::{install_hotkey_hook, HotkeyAction, HotkeyTable, WM_APP_HOTKEY};
     use crate::media::{
         adjust_master_volume, ensure_com_initialized, next_track, poll_media_snapshot,
         previous_track, toggle_play_pause,
     };
-    use crate::search::{open_validated_url, search_music, SearchTrack};
+    use crate::search::{search_music, SearchTrack};
     use crate::state::{ButtonId, OverlayMode, OverlayState, UiEffect};
     use std::cell::RefCell;
     use std::sync::mpsc::{self, Receiver, Sender};
@@ -417,8 +418,16 @@ mod platform {
                 hide_overlay(hwnd);
             }
             UiEffect::PlayTrackAndHide(track) => {
+                let current_title = APP_CTX.with(|cell| {
+                    cell.borrow()
+                        .as_ref()
+                        .map(|ctx| ctx.state.media.title.clone())
+                        .unwrap_or_default()
+                });
                 hide_overlay(hwnd);
-                let _ = open_validated_url(&track.url, track.domain);
+                thread::spawn(move || {
+                    let _ = replace_playing_music_tab(&current_title, track.domain, &track.url);
+                });
             }
             UiEffect::RunSearch { domain, query } => {
                 reposition_window(hwnd);
