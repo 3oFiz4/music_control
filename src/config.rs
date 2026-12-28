@@ -165,7 +165,7 @@ pub struct FontConfig {
 impl Default for FontConfig {
     fn default() -> Self {
         Self {
-            family: "JetBrains Mono Nerd Font".to_string(),
+            family: "JetBrainsMono NF".to_string(),
             title_size: 10,
             button_size: 10,
             search_size: 10,
@@ -230,13 +230,13 @@ impl Default for HotkeyConfig {
     fn default() -> Self {
         Self {
             fn_key_vk: DEFAULT_FN_VK,
-            play_pause: "Fn+P".to_string(),
-            next_track: "Fn+.".to_string(),
-            previous_track: "Fn+,".to_string(),
-            volume_up: "Fn+Right".to_string(),
-            volume_down: "Fn+Left".to_string(),
-            search: "Fn+/".to_string(),
-            toggle_overlay: "Fn+Shift+M".to_string(),
+            play_pause: "Win+P".to_string(),
+            next_track: "Win+.".to_string(),
+            previous_track: "Win+,".to_string(),
+            volume_up: "Win+>".to_string(),
+            volume_down: "Win+<".to_string(),
+            search: "Win+/".to_string(),
+            toggle_overlay: "Win+Shift+M".to_string(),
         }
     }
 }
@@ -322,7 +322,19 @@ impl KeyBinding {
                         // Multiple non-modifier keys in one binding are invalid.
                         return None;
                     }
-                    vk = parse_virtual_key(other);
+                    // Shifted punctuation aliases: `<` = Shift + `,`, `>` = Shift + `.`
+                    let parsed_vk = match other {
+                        "<" | "lt" => {
+                            modifiers |= MOD_FLAG_SHIFT;
+                            Some(0xBC) // VK_OEM_COMMA
+                        }
+                        ">" | "gt" => {
+                            modifiers |= MOD_FLAG_SHIFT;
+                            Some(0xBE) // VK_OEM_PERIOD
+                        }
+                        _ => parse_virtual_key(other),
+                    };
+                    vk = parsed_vk;
                     vk?;
                 }
             }
@@ -521,7 +533,7 @@ fn sanitize_font_family(raw: &str) -> String {
         .take(31)
         .collect();
     if cleaned.trim().is_empty() {
-        "JetBrains Mono Nerd Font".to_string()
+        "JetBrainsMono NF".to_string()
     } else {
         cleaned.trim().to_string()
     }
