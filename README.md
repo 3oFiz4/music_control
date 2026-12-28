@@ -5,22 +5,21 @@ A lightweight, low-memory native Windows 10 & 11 floating music control overlay 
 ## Features
 
 - **Ultra-low memory overhead**: Pure Win32 layered topmost popup window (`WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED`) with zero browser/Electron/GPU framework overhead and an event-driven message loop.
-- **Global Hotkeys** (intercepted cleanly via `WH_KEYBOARD_LL`, supporting `Fn+*` chords, standalone hardware media keys, and `Win`/`Ctrl`/`Alt`/`Shift` combos, all configurable):
+- **Global Hotkeys** (intercepted cleanly via `WH_KEYBOARD_LL`, supporting `Win+*` combos, standalone hardware media keys, and `Ctrl`/`Alt`/`Shift`/`Fn`, all configurable):
   | Action | Default Hotkey |
   | :--- | :--- |
-  | Play / Pause toggle | `Fn + P` |
-  | Next track | `Fn + .` |
-  | Previous track | `Fn + ,` |
-  | Volume Up / Down | `Fn + Right` / `Fn + Left` |
-  | Music Search | `Fn + /` |
-  | Show / Hide Overlay | `Fn + Shift + M` |
-  > **Note on Windows `Fn` key**: On keyboards that report `Fn` to Windows (or via QMK/Kanata/AutoHotkey remapped to `fn_key_vk`, default `0xFF`, or extended scan code `0x63`), `Fn+*` works directly. On laptops where EC firmware intercepts `Fn` before Windows sees it, bind hardware media keys (`MediaPlayPause`, `MediaNext`, `MediaPrev`, `VolumeUp`, `VolumeDown`) or any custom modifier in `config.toml`.
-- **Domain-Aware Music Search & Tab Replacement (`Fn + /`)**:
+  | Play / Pause toggle | `Win + P` |
+  | Next track | `Win + .` |
+  | Previous track | `Win + ,` |
+  | Volume Up / Down | `Win + >` (`Win+Shift+.`) / `Win + <` (`Win+Shift+,`) |
+  | Music Search | `Win + /` |
+  | Show / Hide Overlay | `Win + Shift + M` |
+- **Domain-Aware Music Search & Tab Replacement (`Win + /`)**:
   1. Detects whether background playback is on **YouTube Music** or **SoundCloud** (defaults to **YouTube Music** if nothing is playing).
   2. Transforms the top bar into a focused search bar with the detected domain's icon.
   3. Type any track description and press `Enter` to list matching tracks.
   4. Navigate with `UpArrow` / `DownArrow` and press `Enter` to dismiss the overlay, remove the currently playing music tab (via Windows UI Automation without disturbing other tabs), and open the newly selected track (`Escape` cancels).
-- **Compact & Fully Configurable**: Defaults to a tight 300px-wide layout using **JetBrains Mono Nerd Font (10px)**; every color, font, size, anchor, offset, opacity, auto-hide timeout, and hotkey is configurable via TOML.
+- **Compact & Fully Configurable**: Defaults to a tight 300px-wide layout using **JetBrainsMono NF (10px)**; every color, font, size, anchor, offset, opacity, auto-hide timeout, and hotkey is configurable via TOML.
 
 ## Configuration
 

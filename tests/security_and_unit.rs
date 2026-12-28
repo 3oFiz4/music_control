@@ -3,7 +3,7 @@
 use music_control::browser::{find_matching_tab_index, is_browser_window_title};
 use music_control::config::{
     Anchor, Config, HotkeyConfig, KeyBinding, MusicDomain, RgbColor, MAX_CONFIG_FILE_BYTES,
-    MOD_FLAG_FN, MOD_FLAG_SHIFT, MOD_FLAG_WIN,
+    MOD_FLAG_SHIFT, MOD_FLAG_WIN,
 };
 use music_control::hotkey::{HotkeyAction, HotkeyTable};
 use music_control::media::{infer_domain_from_hints, MediaSnapshot};
@@ -187,31 +187,32 @@ fn default_hotkeys_and_aliases_parse_correctly() {
     let table = HotkeyTable::from_config(&HotkeyConfig::default());
     assert_eq!(table.len(), 7);
     assert_eq!(
-        table.match_binding(MOD_FLAG_FN, u32::from(b'P')),
+        table.match_binding(MOD_FLAG_WIN, u32::from(b'P')),
         Some(HotkeyAction::PlayPause)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_FN, 0xBE),
+        table.match_binding(MOD_FLAG_WIN, 0xBE),
         Some(HotkeyAction::NextTrack)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_FN, 0xBC),
+        table.match_binding(MOD_FLAG_WIN, 0xBC),
         Some(HotkeyAction::PreviousTrack)
     );
+    // Win+> (Win+Shift+.) and Win+< (Win+Shift+,) for volume control
     assert_eq!(
-        table.match_binding(MOD_FLAG_FN, 0x27),
+        table.match_binding(MOD_FLAG_WIN | MOD_FLAG_SHIFT, 0xBE),
         Some(HotkeyAction::VolumeUp)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_FN, 0x25),
+        table.match_binding(MOD_FLAG_WIN | MOD_FLAG_SHIFT, 0xBC),
         Some(HotkeyAction::VolumeDown)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_FN, 0xBF),
+        table.match_binding(MOD_FLAG_WIN, 0xBF),
         Some(HotkeyAction::Search)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_FN | MOD_FLAG_SHIFT, u32::from(b'M')),
+        table.match_binding(MOD_FLAG_WIN | MOD_FLAG_SHIFT, u32::from(b'M')),
         Some(HotkeyAction::ToggleOverlay)
     );
 
@@ -227,14 +228,14 @@ fn default_hotkeys_and_aliases_parse_correctly() {
 
     // Reject modifier-less normal keys or malformed bindings.
     assert_eq!(KeyBinding::parse("P"), None);
-    assert_eq!(KeyBinding::parse("Fn+P+Q"), None);
+    assert_eq!(KeyBinding::parse("Win+P+Q"), None);
     assert_eq!(KeyBinding::parse(""), None);
 }
 
 #[test]
 fn compact_defaults_use_jetbrains_mono_nerd_font_10px() {
     let cfg = Config::default();
-    assert_eq!(cfg.font.family, "JetBrains Mono Nerd Font");
+    assert_eq!(cfg.font.family, "JetBrainsMono NF");
     assert_eq!(cfg.font.title_size, 10);
     assert_eq!(cfg.font.button_size, 10);
     assert_eq!(cfg.font.search_size, 10);
