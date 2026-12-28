@@ -704,7 +704,7 @@ mod platform {
         unsafe {
             FillRect(mem_dc, &layout.top_bar, bg_brush);
 
-            let icon_box_w = 34;
+            let icon_box_w = 22;
             let domain_icon_rect = RECT {
                 left: layout.top_bar.right - icon_box_w,
                 top: layout.top_bar.top,
@@ -720,17 +720,17 @@ mod platform {
 
             if state.is_search_active() {
                 let mag_rect = RECT {
-                    left: layout.top_bar.left + 4,
+                    left: layout.top_bar.left + 2,
                     top: layout.top_bar.top,
-                    right: layout.top_bar.left + 32,
+                    right: layout.top_bar.left + 20,
                     bottom: layout.top_bar.bottom,
                 };
                 draw_search_icon(mem_dc, &mag_rect, pal.icon);
 
                 let mut text_rect = RECT {
-                    left: layout.top_bar.left + 34,
+                    left: layout.top_bar.left + 22,
                     top: layout.top_bar.top,
-                    right: layout.top_bar.right - icon_box_w - 6,
+                    right: layout.top_bar.right - icon_box_w - 4,
                     bottom: layout.top_bar.bottom,
                 };
                 SelectObject(mem_dc, ctx.font_search);
@@ -750,9 +750,9 @@ mod platform {
                 );
             } else {
                 let mut text_rect = RECT {
-                    left: layout.top_bar.left + 10,
+                    left: layout.top_bar.left + 6,
                     top: layout.top_bar.top,
-                    right: layout.top_bar.right - icon_box_w - 6,
+                    right: layout.top_bar.right - icon_box_w - 4,
                     bottom: layout.top_bar.bottom,
                 };
                 SelectObject(mem_dc, ctx.font_title);
@@ -855,9 +855,9 @@ mod platform {
                 OverlayMode::Searching { domain } => {
                     SetTextColor(mem_dc, COLORREF(pal.muted.to_colorref()));
                     let mut r = RECT {
-                        left: list_rect.left + 12,
+                        left: list_rect.left + 6,
                         top: list_rect.top + 1,
-                        right: list_rect.right - 12,
+                        right: list_rect.right - 6,
                         bottom: list_rect.top + row_h,
                     };
                     let mut wide: Vec<u16> = format!("Searching {}...", domain.display_name())
@@ -873,9 +873,9 @@ mod platform {
                 OverlayMode::SearchMessage { message, .. } => {
                     SetTextColor(mem_dc, COLORREF(pal.muted.to_colorref()));
                     let mut r = RECT {
-                        left: list_rect.left + 12,
+                        left: list_rect.left + 6,
                         top: list_rect.top + 1,
-                        right: list_rect.right - 12,
+                        right: list_rect.right - 6,
                         bottom: list_rect.top + row_h,
                     };
                     let mut wide: Vec<u16> = message.encode_utf16().collect();
@@ -908,9 +908,9 @@ mod platform {
                             SetTextColor(mem_dc, COLORREF(pal.text.to_colorref()));
                         }
                         let mut text_r = RECT {
-                            left: row_rect.left + 12,
+                            left: row_rect.left + 6,
                             top: row_rect.top,
-                            right: row_rect.right - 12,
+                            right: row_rect.right - 6,
                             bottom: row_rect.bottom,
                         };
                         let prefix = if i == *selected_index { "> " } else { "  " };
@@ -940,14 +940,14 @@ mod platform {
         let cy = (rect.top + rect.bottom) / 2;
         let pts = [
             POINT {
-                x: cx - 5,
-                y: cy - 7,
+                x: cx - 3,
+                y: cy - 5,
             },
             POINT {
-                x: cx - 5,
-                y: cy + 7,
+                x: cx - 3,
+                y: cy + 5,
             },
-            POINT { x: cx + 7, y: cy },
+            POINT { x: cx + 5, y: cy },
         ];
         unsafe {
             let brush = CreateSolidBrush(COLORREF(color.to_colorref()));
@@ -972,16 +972,16 @@ mod platform {
         unsafe {
             let brush = CreateSolidBrush(COLORREF(color.to_colorref()));
             let left_bar = RECT {
-                left: cx - 5,
-                top: cy - 7,
-                right: cx - 2,
-                bottom: cy + 7,
+                left: cx - 4,
+                top: cy - 5,
+                right: cx - 1,
+                bottom: cy + 5,
             };
             let right_bar = RECT {
-                left: cx + 2,
-                top: cy - 7,
-                right: cx + 5,
-                bottom: cy + 7,
+                left: cx + 1,
+                top: cy - 5,
+                right: cx + 4,
+                bottom: cy + 5,
             };
             FillRect(hdc, &left_bar, brush);
             FillRect(hdc, &right_bar, brush);
@@ -998,23 +998,23 @@ mod platform {
         let cy = (rect.top + rect.bottom) / 2;
         let pts = [
             POINT {
-                x: cx + 7,
-                y: cy - 7,
+                x: cx + 5,
+                y: cy - 5,
             },
             POINT {
-                x: cx + 7,
-                y: cy + 7,
+                x: cx + 5,
+                y: cy + 5,
             },
-            POINT { x: cx - 4, y: cy },
+            POINT { x: cx - 3, y: cy },
         ];
         unsafe {
             let brush = CreateSolidBrush(COLORREF(color.to_colorref()));
             let pen = CreatePen(PS_SOLID, 1, COLORREF(color.to_colorref()));
             let bar = RECT {
-                left: cx - 7,
-                top: cy - 7,
-                right: cx - 4,
-                bottom: cy + 7,
+                left: cx - 5,
+                top: cy - 5,
+                right: cx - 3,
+                bottom: cy + 5,
             };
             FillRect(hdc, &bar, brush);
             let old_b = SelectObject(hdc, brush);
@@ -1036,23 +1036,23 @@ mod platform {
         let cy = (rect.top + rect.bottom) / 2;
         let pts = [
             POINT {
-                x: cx - 7,
-                y: cy - 7,
+                x: cx - 5,
+                y: cy - 5,
             },
             POINT {
-                x: cx - 7,
-                y: cy + 7,
+                x: cx - 5,
+                y: cy + 5,
             },
-            POINT { x: cx + 4, y: cy },
+            POINT { x: cx + 3, y: cy },
         ];
         unsafe {
             let brush = CreateSolidBrush(COLORREF(color.to_colorref()));
             let pen = CreatePen(PS_SOLID, 1, COLORREF(color.to_colorref()));
             let bar = RECT {
-                left: cx + 4,
-                top: cy - 7,
-                right: cx + 7,
-                bottom: cy + 7,
+                left: cx + 3,
+                top: cy - 5,
+                right: cx + 5,
+                bottom: cy + 5,
             };
             FillRect(hdc, &bar, brush);
             let old_b = SelectObject(hdc, brush);
@@ -1073,15 +1073,15 @@ mod platform {
         let cx = (rect.left + rect.right) / 2 - 1;
         let cy = (rect.top + rect.bottom) / 2 - 1;
         unsafe {
-            let pen = CreatePen(PS_SOLID, 2, COLORREF(color.to_colorref()));
+            let pen = CreatePen(PS_SOLID, 1, COLORREF(color.to_colorref()));
             let null_brush = windows::Win32::Graphics::Gdi::GetStockObject(
                 windows::Win32::Graphics::Gdi::NULL_BRUSH,
             );
             let old_p = SelectObject(hdc, pen);
             let old_b = SelectObject(hdc, null_brush);
-            let _ = Ellipse(hdc, cx - 5, cy - 5, cx + 4, cy + 4);
-            let _ = MoveToEx(hdc, cx + 3, cy + 3, None);
-            let _ = LineTo(hdc, cx + 7, cy + 7);
+            let _ = Ellipse(hdc, cx - 4, cy - 4, cx + 3, cy + 3);
+            let _ = MoveToEx(hdc, cx + 2, cy + 2, None);
+            let _ = LineTo(hdc, cx + 5, cy + 5);
             SelectObject(hdc, old_p);
             SelectObject(hdc, old_b);
             let _ = DeleteObject(pen);
@@ -1108,7 +1108,7 @@ mod platform {
                     let pen = CreatePen(PS_SOLID, 1, COLORREF(accent.to_colorref()));
                     let old_b = SelectObject(hdc, brush);
                     let old_p = SelectObject(hdc, pen);
-                    let _ = Ellipse(hdc, cx - 8, cy - 8, cx + 8, cy + 8);
+                    let _ = Ellipse(hdc, cx - 6, cy - 6, cx + 6, cy + 6);
                     SelectObject(hdc, old_b);
                     SelectObject(hdc, old_p);
                     let _ = DeleteObject(brush);
@@ -1119,13 +1119,13 @@ mod platform {
                     let pts = [
                         POINT {
                             x: cx - 2,
-                            y: cy - 4,
+                            y: cy - 3,
                         },
                         POINT {
                             x: cx - 2,
-                            y: cy + 4,
+                            y: cy + 3,
                         },
-                        POINT { x: cx + 4, y: cy },
+                        POINT { x: cx + 3, y: cy },
                     ];
                     let ob = SelectObject(hdc, w_brush);
                     let op = SelectObject(hdc, w_pen);
@@ -1145,13 +1145,13 @@ mod platform {
                     let old_b = SelectObject(hdc, brush);
                     let old_p = SelectObject(hdc, pen);
                     // Stylized SoundCloud cloud silhouette.
-                    let _ = Ellipse(hdc, cx - 2, cy - 6, cx + 8, cy + 5);
-                    let _ = Ellipse(hdc, cx - 8, cy - 2, cx + 1, cy + 5);
+                    let _ = Ellipse(hdc, cx - 1, cy - 4, cx + 6, cy + 4);
+                    let _ = Ellipse(hdc, cx - 6, cy - 1, cx + 1, cy + 4);
                     let base = RECT {
-                        left: cx - 5,
+                        left: cx - 4,
                         top: cy,
-                        right: cx + 6,
-                        bottom: cy + 5,
+                        right: cx + 4,
+                        bottom: cy + 4,
                     };
                     FillRect(hdc, &base, brush);
                     SelectObject(hdc, old_b);

@@ -164,11 +164,11 @@ pub struct FontConfig {
 impl Default for FontConfig {
     fn default() -> Self {
         Self {
-            family: "Consolas".to_string(),
-            title_size: 15,
-            button_size: 14,
-            search_size: 15,
-            list_size: 14,
+            family: "JetBrains Mono Nerd Font".to_string(),
+            title_size: 10,
+            button_size: 10,
+            search_size: 10,
+            list_size: 10,
             weight: 400,
         }
     }
@@ -196,13 +196,13 @@ impl Default for PositionConfig {
         Self {
             anchor: Anchor::TopCenter,
             offset_x: 0,
-            offset_y: 36,
-            width: 420,
-            title_bar_height: 34,
-            button_height: 32,
-            button_gap: 12,
-            row_gap: 10,
-            list_item_height: 30,
+            offset_y: 30,
+            width: 300,
+            title_bar_height: 20,
+            button_height: 20,
+            button_gap: 6,
+            row_gap: 4,
+            list_item_height: 18,
             opacity: 245,
             search_list_direction: ListDirection::Below,
         }
@@ -419,12 +419,12 @@ impl Config {
         self.font.list_size = self.font.list_size.clamp(8, 48);
         self.font.weight = self.font.weight.clamp(100, 900);
 
-        self.position.width = self.position.width.clamp(240, 1600);
-        self.position.title_bar_height = self.position.title_bar_height.clamp(22, 96);
-        self.position.button_height = self.position.button_height.clamp(22, 96);
+        self.position.width = self.position.width.clamp(180, 1600);
+        self.position.title_bar_height = self.position.title_bar_height.clamp(16, 96);
+        self.position.button_height = self.position.button_height.clamp(16, 96);
         self.position.button_gap = self.position.button_gap.clamp(2, 48);
         self.position.row_gap = self.position.row_gap.clamp(2, 48);
-        self.position.list_item_height = self.position.list_item_height.clamp(20, 72);
+        self.position.list_item_height = self.position.list_item_height.clamp(14, 72);
         self.position.opacity = self.position.opacity.clamp(40, 255);
         self.position.offset_x = self.position.offset_x.clamp(-4096, 4096);
         self.position.offset_y = self.position.offset_y.clamp(-4096, 4096);
@@ -520,7 +520,7 @@ fn sanitize_font_family(raw: &str) -> String {
         .take(31)
         .collect();
     if cleaned.trim().is_empty() {
-        "Consolas".to_string()
+        "JetBrains Mono Nerd Font".to_string()
     } else {
         cleaned.trim().to_string()
     }

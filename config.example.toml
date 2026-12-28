@@ -17,24 +17,24 @@ soundcloud_accent = "#FF5500"
 transparent_key = "#010101"
 
 [font]
-family = "Consolas"
-title_size = 15
-button_size = 14
-search_size = 15
-list_size = 14
+family = "JetBrains Mono Nerd Font"
+title_size = 10
+button_size = 10
+search_size = 10
+list_size = 10
 weight = 400
 
 [position]
 # anchor: top_left | top_center | top_right | bottom_left | bottom_center | bottom_right | custom
 anchor = "top_center"
 offset_x = 0
-offset_y = 36
-width = 420
-title_bar_height = 34
-button_height = 32
-button_gap = 12
-row_gap = 10
-list_item_height = 30
+offset_y = 30
+width = 300
+title_bar_height = 20
+button_height = 20
+button_gap = 6
+row_gap = 4
+list_item_height = 18
 # Window opacity (40 - 255)
 opacity = 245
 # search_list_direction: below | above
