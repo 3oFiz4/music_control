@@ -116,7 +116,7 @@ mod platform {
         HotkeyTable, MOD_FLAG_ALT, MOD_FLAG_CTRL, MOD_FLAG_FN, MOD_FLAG_SHIFT, MOD_FLAG_WIN,
         WM_APP_HOTKEY,
     };
-    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
     use std::sync::OnceLock;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -125,20 +125,44 @@ mod platform {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, PostMessageW, SetWindowsHookExW, UnhookWindowsHookEx, HHOOK,
-        KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP,
-        WM_SYSKEYDOWN, WM_SYSKEYUP,
+        KBDLLHOOKSTRUCT, LLKHF_EXTENDED, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN,
+        WM_SYSKEYUP,
     };
 
     /// Standard extended scan code emitted by keyboards that report `Fn` to Windows.
     const FN_EXTENDED_SCANCODE: u32 = 0x63;
 
+    /// Tag placed in `dwExtraInfo` on synthetic events emitted by `music-control` itself,
+    /// so we never re-intercept our own `SendInput` calls while still allowing software remappers.
+    const SELF_INJECTED_TAG: usize = 0x4D55_5343;
+
     static TARGET_HWND: AtomicIsize = AtomicIsize::new(0);
     static HOTKEY_TABLE: OnceLock<HotkeyTable> = OnceLock::new();
     static FN_HELD: AtomicBool = AtomicBool::new(false);
+    static SWALLOWED_VK: AtomicU32 = AtomicU32::new(0);
 
     /// RAII guard for the installed Windows low-level keyboard hook.
     pub struct HotkeyHookGuard {
         hook: HHOOK,
+    }
+
+    impl HotkeyHookGuard {
+        /// Re-installs the `WH_KEYBOARD_LL` hook at the very top of Windows's LIFO hook chain,
+        /// then unhooks the previous handle so `music-control` retains first-dibs priority even
+        /// if another application installed a keyboard hook later.
+        pub fn reassert_topmost(&mut self) {
+            // SAFETY: `ll_keyboard_proc` adheres strictly to `LowLevelKeyboardProc`.
+            if let Ok(new_hook) =
+                unsafe { SetWindowsHookExW(WH_KEYBOARD_LL, Some(ll_keyboard_proc), None, 0) }
+            {
+                let old_hook = self.hook;
+                self.hook = new_hook;
+                if !old_hook.0.is_null() {
+                    // SAFETY: `old_hook` is a valid previous handle now superseded by `new_hook`.
+                    let _ = unsafe { UnhookWindowsHookEx(old_hook) };
+                }
+            }
+        }
     }
 
     impl Drop for HotkeyHookGuard {
@@ -212,6 +236,7 @@ mod platform {
                 Anonymous: INPUT_0 {
                     ki: KEYBDINPUT {
                         wVk: vk,
+                        dwExtraInfo: SELF_INJECTED_TAG,
                         ..Default::default()
                     },
                 },
@@ -222,6 +247,7 @@ mod platform {
                     ki: KEYBDINPUT {
                         wVk: vk,
                         dwFlags: KEYEVENTF_KEYUP,
+                        dwExtraInfo: SELF_INJECTED_TAG,
                         ..Default::default()
                     },
                 },
@@ -242,9 +268,9 @@ mod platform {
             let msg = wparam.0 as u32;
             // SAFETY: When `code >= 0`, `lparam` points to a valid `KBDLLHOOKSTRUCT`.
             let kb = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-            let is_injected = (kb.flags.0 & LLKHF_INJECTED.0) != 0;
+            let is_self_injected = kb.dwExtraInfo == SELF_INJECTED_TAG;
 
-            if !is_injected {
+            if !is_self_injected {
                 let configured_fn_vk = HOTKEY_TABLE
                     .get()
                     .map_or(super::DEFAULT_FN_VK, HotkeyTable::fn_key_vk);
@@ -255,8 +281,18 @@ mod platform {
                     } else if msg == WM_KEYUP || msg == WM_SYSKEYUP {
                         FN_HELD.store(false, Ordering::Release);
                     }
-                    // SAFETY: Let the OS/other hooks observe the Fn state transition.
-                    return unsafe { CallNextHookEx(None, code, wparam, lparam) };
+                    // Swallow Fn when we own it so downstream apps don't hijack Fn chords.
+                    return LRESULT(1);
+                }
+
+                // Swallow the matching key-up of any key whose key-down we intercepted,
+                // preventing downstream apps from receiving orphan key-up events.
+                if (msg == WM_KEYUP || msg == WM_SYSKEYUP)
+                    && SWALLOWED_VK
+                        .compare_exchange(kb.vkCode, 0, Ordering::AcqRel, Ordering::Acquire)
+                        .is_ok()
+                {
+                    return LRESULT(1);
                 }
 
                 if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
@@ -269,6 +305,7 @@ mod platform {
                                 if (mods & MOD_FLAG_WIN) != 0 {
                                     suppress_start_menu();
                                 }
+                                SWALLOWED_VK.store(kb.vkCode, Ordering::Release);
                                 // SAFETY: `PostMessageW` is non-blocking and safe to call with a valid `HWND`.
                                 let _ = unsafe {
                                     PostMessageW(

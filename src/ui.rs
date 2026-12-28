@@ -4,7 +4,9 @@
 mod platform {
     use crate::browser::replace_playing_music_tab;
     use crate::config::{Config, ListDirection, MusicDomain, RgbColor};
-    use crate::hotkey::{install_hotkey_hook, HotkeyAction, HotkeyTable, WM_APP_HOTKEY};
+    use crate::hotkey::{
+        install_hotkey_hook, HotkeyAction, HotkeyHookGuard, HotkeyTable, WM_APP_HOTKEY,
+    };
     use crate::media::{
         adjust_master_volume, ensure_com_initialized, next_track, poll_media_snapshot,
         previous_track, toggle_play_pause,
@@ -35,15 +37,16 @@ mod platform {
         KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassExW,
         SetForegroundWindow, SetLayeredWindowAttributes, SetTimer, SetWindowPos, ShowWindow,
         TranslateMessage, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, LWA_COLORKEY,
-        MSG, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_NOZORDER, SW_HIDE, SW_SHOW,
-        SW_SHOWNOACTIVATE, WM_CHAR, WM_DESTROY, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN,
-        WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_EX_LAYERED,
-        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        MSG, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE,
+        WM_CHAR, WM_DESTROY, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+        WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
 
     const WM_APP_SEARCH_DONE: u32 = 0x8000 + 2;
     const TIMER_POLL_MEDIA: usize = 1;
     const TIMER_AUTO_HIDE: usize = 2;
+    const TIMER_REASSERT_HOOK: usize = 3;
+    const HOOK_REASSERT_INTERVAL_MS: u32 = 5000;
 
     struct SearchOutcome {
         generation: u64,
@@ -56,6 +59,7 @@ mod platform {
         state: OverlayState,
         search_tx: Sender<SearchOutcome>,
         search_rx: Receiver<SearchOutcome>,
+        hook_guard: Option<HotkeyHookGuard>,
         font_title: HFONT,
         font_button: HFONT,
         font_search: HFONT,
@@ -256,6 +260,7 @@ mod platform {
             config,
             search_tx,
             search_rx,
+            hook_guard: None,
             font_title,
             font_button,
             font_search,
@@ -296,9 +301,15 @@ mod platform {
                 LWA_COLORKEY | LWA_ALPHA,
             );
             let _ = SetTimer(hwnd, TIMER_POLL_MEDIA, poll_ms, None);
+            let _ = SetTimer(hwnd, TIMER_REASSERT_HOOK, HOOK_REASSERT_INTERVAL_MS, None);
         }
 
-        let _hook_guard = install_hotkey_hook(hwnd, hotkey_table)?;
+        let hook_guard = install_hotkey_hook(hwnd, hotkey_table)?;
+        APP_CTX.with(|cell| {
+            if let Some(ctx) = cell.borrow_mut().as_mut() {
+                ctx.hook_guard = Some(hook_guard);
+            }
+        });
 
         // Show briefly at startup so the user sees the overlay is active.
         show_overlay_hud(hwnd, false);
@@ -344,7 +355,7 @@ mod platform {
                 layout.total_width,
                 layout.total_height,
             );
-            // SAFETY: Resizing and moving our own topmost window.
+            // SAFETY: Resizing, moving, and actively re-asserting HWND_TOPMOST on our window.
             unsafe {
                 let _ = SetWindowPos(
                     hwnd,
@@ -353,7 +364,7 @@ mod platform {
                     y,
                     layout.total_width,
                     layout.total_height,
-                    SWP_NOACTIVATE | SWP_NOZORDER,
+                    SWP_NOACTIVATE,
                 );
             }
         });
@@ -1293,6 +1304,14 @@ mod platform {
                     if !in_search {
                         hide_overlay(hwnd);
                     }
+                } else if wparam.0 == TIMER_REASSERT_HOOK {
+                    APP_CTX.with(|cell| {
+                        if let Some(ctx) = cell.borrow_mut().as_mut() {
+                            if let Some(guard) = ctx.hook_guard.as_mut() {
+                                guard.reassert_topmost();
+                            }
+                        }
+                    });
                 }
                 LRESULT(0)
             }
