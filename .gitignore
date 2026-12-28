@@ -1,5 +1,6 @@
 /target
 Cargo.lock
+config.toml
 *.pdb
 *.log
 .DS_Store

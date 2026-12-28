@@ -464,14 +464,28 @@ impl Config {
         Ok(cfg)
     }
 
-    /// Resolves the default configuration file path (`%APPDATA%\music-control\config.toml`).
+    /// Resolves the default configuration file path in the local project/application folder
+    /// (`config.toml` alongside the project root or executable — never `%APPDATA%`).
     #[must_use]
     pub fn default_path() -> PathBuf {
-        if let Ok(appdata) = std::env::var("APPDATA") {
-            if !appdata.trim().is_empty() {
-                return PathBuf::from(appdata)
-                    .join("music-control")
-                    .join("config.toml");
+        if let Ok(cwd) = std::env::current_dir() {
+            if cwd.join("config.toml").exists() || cwd.join("Cargo.toml").exists() {
+                return cwd.join("config.toml");
+            }
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(exe_dir) = exe.parent() {
+                // If launched from target/{release,debug}, resolve to the repository root folder.
+                if let Some(target_dir) = exe_dir.parent() {
+                    if target_dir.file_name().and_then(|n| n.to_str()) == Some("target") {
+                        if let Some(repo_root) = target_dir.parent() {
+                            if repo_root.join("Cargo.toml").exists() {
+                                return repo_root.join("config.toml");
+                            }
+                        }
+                    }
+                }
+                return exe_dir.join("config.toml");
             }
         }
         PathBuf::from("config.toml")

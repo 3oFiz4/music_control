@@ -1,5 +1,5 @@
 # music-control configuration file
-# Copy to %APPDATA%\music-control\config.toml or pass via --config <path>
+# Copy to config.toml in this folder or pass via --config <path>
 
 [colors]
 background = "#0A0A0A"

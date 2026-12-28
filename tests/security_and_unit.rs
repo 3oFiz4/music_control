@@ -243,6 +243,17 @@ fn compact_defaults_use_jetbrains_mono_nerd_font_10px() {
     assert_eq!(cfg.position.width, 300);
     assert_eq!(cfg.position.title_bar_height, 20);
     assert_eq!(cfg.position.button_height, 20);
+
+    let default_path = Config::default_path();
+    assert_eq!(
+        default_path.file_name().and_then(|n| n.to_str()),
+        Some("config.toml")
+    );
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        if !appdata.is_empty() {
+            assert!(!default_path.starts_with(appdata));
+        }
+    }
 }
 
 #[test]

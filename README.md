@@ -23,10 +23,10 @@ A lightweight, low-memory native Windows 10 & 11 floating music control overlay 
 
 ## Configuration
 
-On first launch, `music-control` automatically generates a default config at:
+On first launch, `music-control` automatically generates a default config in the local folder:
 
 ```text
-%APPDATA%\music-control\config.toml
+.\config.toml
 ```
 
 You can also pass a custom path via CLI:
