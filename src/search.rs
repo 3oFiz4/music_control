@@ -101,6 +101,11 @@ pub fn validate_playback_url(raw_url: &str, domain: MusicDomain) -> Result<Strin
             "URL contains forbidden control or whitespace characters".into(),
         ));
     }
+    if trimmed.contains("..") || trimmed.contains('\\') {
+        return Err(SearchError::InvalidUrl(
+            "URL contains forbidden path traversal or backslash sequence".into(),
+        ));
+    }
 
     let parsed =
         Url::parse(trimmed).map_err(|e| SearchError::InvalidUrl(format!("malformed URL: {e}")))?;
