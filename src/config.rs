@@ -19,10 +19,11 @@ pub const DEFAULT_FN_VK: u32 = 0xFF;
 
 /// Supported music domains for background detection and search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
 pub enum MusicDomain {
     #[default]
+    #[serde(rename = "youtube_music", alias = "you_tube_music")]
     YouTubeMusic,
+    #[serde(rename = "soundcloud", alias = "sound_cloud")]
     SoundCloud,
 }
 
