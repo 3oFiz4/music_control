@@ -1,0 +1,60 @@
+# music-control configuration file
+# Copy to %APPDATA%\music-control\config.toml or pass via --config <path>
+
+[colors]
+background = "#0A0A0A"
+surface = "#0A0A0A"
+surface_hover = "#222222"
+surface_active = "#333333"
+text_primary = "#FFFFFF"
+text_muted = "#A0A0A0"
+selection_bg = "#262626"
+selection_text = "#FFFFFF"
+border = "#3A3A3A"
+icon = "#FFFFFF"
+youtube_music_accent = "#FF0033"
+soundcloud_accent = "#FF5500"
+transparent_key = "#010101"
+
+[font]
+family = "Consolas"
+title_size = 15
+button_size = 14
+search_size = 15
+list_size = 14
+weight = 400
+
+[position]
+# anchor: top_left | top_center | top_right | bottom_left | bottom_center | bottom_right | custom
+anchor = "top_center"
+offset_x = 0
+offset_y = 36
+width = 420
+title_bar_height = 34
+button_height = 32
+button_gap = 12
+row_gap = 10
+list_item_height = 30
+# Window opacity (40 - 255)
+opacity = 245
+# search_list_direction: below | above
+search_list_direction = "below"
+
+[hotkeys]
+play_pause = "Win+P"
+next_track = "Win+."
+previous_track = "Win+,"
+volume_up = "Win+Right"
+volume_down = "Win+Left"
+search = "Win+/"
+toggle_overlay = "Win+Shift+M"
+
+[behavior]
+volume_step = 5
+# Milliseconds before auto-hiding the overlay (0 = stay visible)
+auto_hide_ms = 3500
+# default_domain: youtube_music | soundcloud
+default_domain = "youtube_music"
+max_search_results = 6
+search_timeout_ms = 8000
+poll_interval_ms = 500
