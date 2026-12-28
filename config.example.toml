@@ -41,13 +41,17 @@ opacity = 245
 search_list_direction = "below"
 
 [hotkeys]
-play_pause = "Win+P"
-next_track = "Win+."
-previous_track = "Win+,"
-volume_up = "Win+Right"
-volume_down = "Win+Left"
-search = "Win+/"
-toggle_overlay = "Win+Shift+M"
+# Virtual-key code for software/remapped Fn key (0xFF = 255 default; extended scan code 0x63 is also detected).
+# Note: On laptops where firmware intercepts Fn before Windows sees it, bind MediaPlayPause / MediaNext /
+# MediaPrev / VolumeUp / VolumeDown or remap Fn via Kanata/AutoHotkey/QMK.
+fn_key_vk = 255
+play_pause = "Fn+P"
+next_track = "Fn+."
+previous_track = "Fn+,"
+volume_up = "Fn+Right"
+volume_down = "Fn+Left"
+search = "Fn+/"
+toggle_overlay = "Fn+Shift+M"
 
 [behavior]
 volume_step = 5

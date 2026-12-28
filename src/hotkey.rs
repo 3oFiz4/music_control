@@ -1,8 +1,10 @@
 //! Global Windows low-level keyboard hook (`WH_KEYBOARD_LL`) for intercepting configurable hotkeys,
-//! including OS-reserved `Win+*` combinations (`Win+P`, `Win+.`, `Win+,`, `Win+/`, `Win+Left/Right`).
+//! including `Fn+*` chords (`Fn+P`, `Fn+.`, `Fn+,`, `Fn+/`, `Fn+Left/Right`), `Win+*` combos,
+//! and dedicated hardware media keys.
 
 use crate::config::{
-    HotkeyConfig, KeyBinding, MOD_FLAG_ALT, MOD_FLAG_CTRL, MOD_FLAG_SHIFT, MOD_FLAG_WIN,
+    HotkeyConfig, KeyBinding, DEFAULT_FN_VK, MOD_FLAG_ALT, MOD_FLAG_CTRL, MOD_FLAG_FN,
+    MOD_FLAG_SHIFT, MOD_FLAG_WIN,
 };
 
 /// Custom window message ID sent from the keyboard hook to the overlay window.
@@ -39,9 +41,19 @@ impl HotkeyAction {
 }
 
 /// Compiled lookup table of active hotkey bindings.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct HotkeyTable {
     entries: Vec<(KeyBinding, HotkeyAction)>,
+    fn_key_vk: u32,
+}
+
+impl Default for HotkeyTable {
+    fn default() -> Self {
+        Self {
+            entries: Vec::new(),
+            fn_key_vk: DEFAULT_FN_VK,
+        }
+    }
 }
 
 impl HotkeyTable {
@@ -64,7 +76,16 @@ impl HotkeyTable {
                 entries.push((binding, action));
             }
         }
-        Self { entries }
+        Self {
+            entries,
+            fn_key_vk: cfg.fn_key_vk,
+        }
+    }
+
+    /// Returns the configured virtual key code treated as the `Fn` modifier.
+    #[must_use]
+    pub const fn fn_key_vk(&self) -> u32 {
+        self.fn_key_vk
     }
 
     /// Matches a pressed modifier bitmask and Win32 virtual key against the table.
@@ -92,9 +113,10 @@ impl HotkeyTable {
 #[cfg(windows)]
 mod platform {
     use super::{
-        HotkeyTable, MOD_FLAG_ALT, MOD_FLAG_CTRL, MOD_FLAG_SHIFT, MOD_FLAG_WIN, WM_APP_HOTKEY,
+        HotkeyTable, MOD_FLAG_ALT, MOD_FLAG_CTRL, MOD_FLAG_FN, MOD_FLAG_SHIFT, MOD_FLAG_WIN,
+        WM_APP_HOTKEY,
     };
-    use std::sync::atomic::{AtomicIsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
     use std::sync::OnceLock;
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -103,11 +125,16 @@ mod platform {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, PostMessageW, SetWindowsHookExW, UnhookWindowsHookEx, HHOOK,
-        KBDLLHOOKSTRUCT, LLKHF_INJECTED, WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
+        KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP,
+        WM_SYSKEYDOWN, WM_SYSKEYUP,
     };
+
+    /// Standard extended scan code emitted by keyboards that report `Fn` to Windows.
+    const FN_EXTENDED_SCANCODE: u32 = 0x63;
 
     static TARGET_HWND: AtomicIsize = AtomicIsize::new(0);
     static HOTKEY_TABLE: OnceLock<HotkeyTable> = OnceLock::new();
+    static FN_HELD: AtomicBool = AtomicBool::new(false);
 
     /// RAII guard for the installed Windows low-level keyboard hook.
     pub struct HotkeyHookGuard {
@@ -161,7 +188,18 @@ mod platform {
         if is_down(VK_SHIFT) {
             mods |= MOD_FLAG_SHIFT;
         }
+        if FN_HELD.load(Ordering::Acquire) {
+            mods |= MOD_FLAG_FN;
+        }
         mods
+    }
+
+    fn is_fn_key_event(kb: &KBDLLHOOKSTRUCT, configured_fn_vk: u32) -> bool {
+        if configured_fn_vk != 0 && kb.vkCode == configured_fn_vk {
+            return true;
+        }
+        let is_extended = (kb.flags.0 & LLKHF_EXTENDED.0) != 0;
+        is_extended && kb.scanCode == FN_EXTENDED_SCANCODE
     }
 
     /// Injects a harmless unassigned virtual key (`0xE8`) to suppress the Windows Start menu
@@ -202,11 +240,26 @@ mod platform {
     ) -> LRESULT {
         if code >= 0 {
             let msg = wparam.0 as u32;
-            if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
-                // SAFETY: When `code >= 0`, `lparam` points to a valid `KBDLLHOOKSTRUCT`.
-                let kb = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
-                let is_injected = (kb.flags.0 & LLKHF_INJECTED.0) != 0;
-                if !is_injected {
+            // SAFETY: When `code >= 0`, `lparam` points to a valid `KBDLLHOOKSTRUCT`.
+            let kb = unsafe { &*(lparam.0 as *const KBDLLHOOKSTRUCT) };
+            let is_injected = (kb.flags.0 & LLKHF_INJECTED.0) != 0;
+
+            if !is_injected {
+                let configured_fn_vk = HOTKEY_TABLE
+                    .get()
+                    .map_or(super::DEFAULT_FN_VK, HotkeyTable::fn_key_vk);
+
+                if is_fn_key_event(kb, configured_fn_vk) {
+                    if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
+                        FN_HELD.store(true, Ordering::Release);
+                    } else if msg == WM_KEYUP || msg == WM_SYSKEYUP {
+                        FN_HELD.store(false, Ordering::Release);
+                    }
+                    // SAFETY: Let the OS/other hooks observe the Fn state transition.
+                    return unsafe { CallNextHookEx(None, code, wparam, lparam) };
+                }
+
+                if msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN {
                     let mods = current_modifiers();
                     if let Some(table) = HOTKEY_TABLE.get() {
                         if let Some(action) = table.match_binding(mods, kb.vkCode) {

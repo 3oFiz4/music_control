@@ -12,6 +12,10 @@ pub const MOD_FLAG_WIN: u8 = 0b0001;
 pub const MOD_FLAG_CTRL: u8 = 0b0010;
 pub const MOD_FLAG_ALT: u8 = 0b0100;
 pub const MOD_FLAG_SHIFT: u8 = 0b1000;
+pub const MOD_FLAG_FN: u8 = 0b0001_0000;
+
+/// Default virtual key code used to detect software/remapped `Fn` key events (`0xFF`).
+pub const DEFAULT_FN_VK: u32 = 0xFF;
 
 /// Supported music domains for background detection and search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -209,6 +213,9 @@ impl Default for PositionConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HotkeyConfig {
+    /// Virtual-key code treated as the `Fn` modifier when exposed by the keyboard/remapper
+    /// (default `0xFF`, or e.g. `0x87` for `F24`). Standard extended scancode `0x63` is also detected.
+    pub fn_key_vk: u32,
     pub play_pause: String,
     pub next_track: String,
     pub previous_track: String,
@@ -221,13 +228,14 @@ pub struct HotkeyConfig {
 impl Default for HotkeyConfig {
     fn default() -> Self {
         Self {
-            play_pause: "Win+P".to_string(),
-            next_track: "Win+.".to_string(),
-            previous_track: "Win+,".to_string(),
-            volume_up: "Win+Right".to_string(),
-            volume_down: "Win+Left".to_string(),
-            search: "Win+/".to_string(),
-            toggle_overlay: "Win+Shift+M".to_string(),
+            fn_key_vk: DEFAULT_FN_VK,
+            play_pause: "Fn+P".to_string(),
+            next_track: "Fn+.".to_string(),
+            previous_track: "Fn+,".to_string(),
+            volume_up: "Fn+Right".to_string(),
+            volume_down: "Fn+Left".to_string(),
+            search: "Fn+/".to_string(),
+            toggle_overlay: "Fn+Shift+M".to_string(),
         }
     }
 }
@@ -293,6 +301,9 @@ impl KeyBinding {
                 return None;
             }
             match part.to_ascii_lowercase().as_str() {
+                "fn" | "function" => {
+                    modifiers |= MOD_FLAG_FN;
+                }
                 "win" | "winlogon" | "winlogo" | "super" | "meta" => {
                     modifiers |= MOD_FLAG_WIN;
                 }
@@ -317,12 +328,19 @@ impl KeyBinding {
         }
 
         let vk = vk?;
-        if modifiers == 0 {
+        // Allow standalone hardware media keys without requiring a modifier.
+        if modifiers == 0 && !is_standalone_media_vk(vk) {
             return None;
         }
 
         Some(Self { modifiers, vk })
     }
+}
+
+/// Returns `true` for dedicated media/volume hardware keys that can be bound without a modifier.
+#[must_use]
+pub const fn is_standalone_media_vk(vk: u32) -> bool {
+    matches!(vk, 0xAD..=0xB3)
 }
 
 /// Maps key token names to Win32 Virtual-Key codes.
@@ -368,6 +386,25 @@ pub fn parse_virtual_key(token: &str) -> Option<u32> {
         "f10" => Some(0x79),
         "f11" => Some(0x7A),
         "f12" => Some(0x7B),
+        "f13" => Some(0x7C),
+        "f14" => Some(0x7D),
+        "f15" => Some(0x7E),
+        "f16" => Some(0x7F),
+        "f17" => Some(0x80),
+        "f18" => Some(0x81),
+        "f19" => Some(0x82),
+        "f20" => Some(0x83),
+        "f21" => Some(0x84),
+        "f22" => Some(0x85),
+        "f23" => Some(0x86),
+        "f24" => Some(0x87),
+        "volumemute" | "mute" => Some(0xAD),
+        "volumedown" => Some(0xAE),
+        "volumeup" => Some(0xAF),
+        "medianext" | "nexttrack" => Some(0xB0),
+        "mediaprev" | "prevtrack" => Some(0xB1),
+        "mediastop" => Some(0xB2),
+        "mediaplaypause" | "playpause" => Some(0xB3),
         _ => None,
     }
 }
