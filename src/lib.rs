@@ -4,3 +4,5 @@ pub mod config;
 pub mod hotkey;
 pub mod media;
 pub mod search;
+pub mod state;
+pub mod ui;
