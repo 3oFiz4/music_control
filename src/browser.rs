@@ -87,7 +87,7 @@ mod platform {
     use std::thread;
     use std::time::Duration;
     use windows::core::VARIANT;
-    use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows::Win32::Foundation::{BOOL, HWND, LPARAM, POINT};
     use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
     use windows::Win32::UI::Accessibility::{
         CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationInvokePattern,
@@ -96,11 +96,12 @@ mod platform {
         UIA_TabItemControlTypeId,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
-        VK_CONTROL,
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
+        MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEINPUT, VIRTUAL_KEY, VK_CONTROL,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowTextLengthW, GetWindowTextW, IsWindowVisible, SetForegroundWindow,
+        EnumWindows, GetCursorPos, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindowVisible,
+        SetCursorPos, SetForegroundWindow, ShowWindow, SW_RESTORE,
     };
 
     const MAX_TABS_PER_WINDOW: i32 = 100;
@@ -121,7 +122,7 @@ mod platform {
 
         ensure_com_initialized();
         if close_playing_music_tab(current_track_title, domain) {
-            thread::sleep(Duration::from_millis(80));
+            thread::sleep(Duration::from_millis(120));
         }
 
         open_validated_url(&safe_url, domain)
@@ -178,12 +179,18 @@ mod platform {
             {
                 let target_tab = &elements[matched_idx];
 
-                // Strategy 1: invoke the tab's own Close button silently (keeps active tab intact).
+                // Strategy 1: invoke the tab's own Close button silently (Chrome/Edge/Firefox).
                 if try_invoke_tab_close_button(&automation, target_tab) {
                     return true;
                 }
 
-                // Strategy 2: select the matching tab, focus the browser, and send Ctrl+W.
+                // Strategy 2: bring browser to foreground and middle-click the exact tab rect
+                // (works reliably in Vivaldi, Chrome, Edge, Brave, Firefox without switching active tab).
+                if try_middle_click_tab(hwnd, target_tab) {
+                    return true;
+                }
+
+                // Strategy 3: fallback to UIA Select + Ctrl+W.
                 if try_select_and_close_tab(hwnd, target_tab) {
                     return true;
                 }
@@ -229,7 +236,73 @@ mod platform {
         false
     }
 
+    fn bring_browser_to_foreground(hwnd: HWND) {
+        // SAFETY: Restoring (if minimized) and focusing the target browser window.
+        unsafe {
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(hwnd);
+        }
+        thread::sleep(Duration::from_millis(60));
+    }
+
+    fn try_middle_click_tab(hwnd: HWND, tab_elem: &IUIAutomationElement) -> bool {
+        let is_offscreen = unsafe { tab_elem.CurrentIsOffscreen() }
+            .is_ok_and(windows::Win32::Foundation::BOOL::as_bool);
+        if is_offscreen {
+            return false;
+        }
+        let Ok(rect) = (unsafe { tab_elem.CurrentBoundingRectangle() }) else {
+            return false;
+        };
+        if rect.right <= rect.left || rect.bottom <= rect.top {
+            return false;
+        }
+
+        bring_browser_to_foreground(hwnd);
+
+        let cx = (rect.left + rect.right) / 2;
+        let cy = (rect.top + rect.bottom) / 2;
+        let mut prev_pos = POINT::default();
+        // SAFETY: Save cursor position, middle-click the tab center, and restore cursor position.
+        unsafe {
+            let had_pos = GetCursorPos(&mut prev_pos).is_ok();
+            let _ = SetCursorPos(cx, cy);
+            thread::sleep(Duration::from_millis(20));
+
+            let inputs = [
+                INPUT {
+                    r#type: INPUT_MOUSE,
+                    Anonymous: INPUT_0 {
+                        mi: MOUSEINPUT {
+                            dwFlags: MOUSEEVENTF_MIDDLEDOWN,
+                            ..Default::default()
+                        },
+                    },
+                },
+                INPUT {
+                    r#type: INPUT_MOUSE,
+                    Anonymous: INPUT_0 {
+                        mi: MOUSEINPUT {
+                            dwFlags: MOUSEEVENTF_MIDDLEUP,
+                            ..Default::default()
+                        },
+                    },
+                },
+            ];
+            let _ = SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+            thread::sleep(Duration::from_millis(20));
+
+            if had_pos {
+                let _ = SetCursorPos(prev_pos.x, prev_pos.y);
+            }
+        }
+        true
+    }
+
     fn try_select_and_close_tab(hwnd: HWND, tab_elem: &IUIAutomationElement) -> bool {
+        bring_browser_to_foreground(hwnd);
         // SAFETY: Standard UIA SelectionItemPattern + foreground Ctrl+W.
         let Ok(sel_pat) = (unsafe {
             tab_elem.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(
@@ -241,10 +314,7 @@ mod platform {
         if unsafe { sel_pat.Select() }.is_err() {
             return false;
         }
-        unsafe {
-            let _ = SetForegroundWindow(hwnd);
-        }
-        thread::sleep(Duration::from_millis(45));
+        thread::sleep(Duration::from_millis(50));
         send_ctrl_w();
         true
     }
