@@ -1,5 +1,9 @@
 # music_control
 
+
+https://github.com/user-attachments/assets/51b24876-2cf4-4fe8-b7e0-7ceef42aed83
+
+
 Native Windows 10/11 floating music control overlay written in Rust (Win32 GDI + SMTC + Core Audio + UI Automation).
 
 ## Hotkeys
