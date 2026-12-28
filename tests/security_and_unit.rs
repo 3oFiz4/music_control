@@ -1,8 +1,9 @@
 //! Comprehensive security and unit test suite for `music-control`.
 
+use music_control::browser::{find_matching_tab_index, is_browser_window_title};
 use music_control::config::{
     Anchor, Config, HotkeyConfig, KeyBinding, MusicDomain, RgbColor, MAX_CONFIG_FILE_BYTES,
-    MOD_FLAG_SHIFT, MOD_FLAG_WIN,
+    MOD_FLAG_FN, MOD_FLAG_SHIFT, MOD_FLAG_WIN,
 };
 use music_control::hotkey::{HotkeyAction, HotkeyTable};
 use music_control::media::{infer_domain_from_hints, MediaSnapshot};
@@ -146,7 +147,7 @@ poll_interval_ms = 1
     assert_eq!(cfg.font.button_size, 8);
     assert_eq!(cfg.font.weight, 900);
     assert_eq!(cfg.position.width, 1600);
-    assert_eq!(cfg.position.title_bar_height, 22);
+    assert_eq!(cfg.position.title_bar_height, 16);
     assert_eq!(cfg.position.button_height, 96);
     assert_eq!(cfg.position.opacity, 40);
     assert_eq!(cfg.behavior.volume_step, 25);
@@ -186,43 +187,98 @@ fn default_hotkeys_and_aliases_parse_correctly() {
     let table = HotkeyTable::from_config(&HotkeyConfig::default());
     assert_eq!(table.len(), 7);
     assert_eq!(
-        table.match_binding(MOD_FLAG_WIN, u32::from(b'P')),
+        table.match_binding(MOD_FLAG_FN, u32::from(b'P')),
         Some(HotkeyAction::PlayPause)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_WIN, 0xBE),
+        table.match_binding(MOD_FLAG_FN, 0xBE),
         Some(HotkeyAction::NextTrack)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_WIN, 0xBC),
+        table.match_binding(MOD_FLAG_FN, 0xBC),
         Some(HotkeyAction::PreviousTrack)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_WIN, 0x27),
+        table.match_binding(MOD_FLAG_FN, 0x27),
         Some(HotkeyAction::VolumeUp)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_WIN, 0x25),
+        table.match_binding(MOD_FLAG_FN, 0x25),
         Some(HotkeyAction::VolumeDown)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_WIN, 0xBF),
+        table.match_binding(MOD_FLAG_FN, 0xBF),
         Some(HotkeyAction::Search)
     );
     assert_eq!(
-        table.match_binding(MOD_FLAG_WIN | MOD_FLAG_SHIFT, u32::from(b'M')),
+        table.match_binding(MOD_FLAG_FN | MOD_FLAG_SHIFT, u32::from(b'M')),
         Some(HotkeyAction::ToggleOverlay)
     );
 
-    // Aliases from user prompt ("WinLogon+p", "WinLogon+LArrow")
+    // Standalone hardware media keys are allowed without modifiers.
+    let media_key = KeyBinding::parse("MediaPlayPause").expect("standalone media key");
+    assert_eq!(media_key.modifiers, 0);
+    assert_eq!(media_key.vk, 0xB3);
+
+    // Aliases ("WinLogon+LArrow") remain supported for custom configs.
     let alias = KeyBinding::parse("WinLogon+LArrow").expect("alias should parse");
     assert_eq!(alias.modifiers, MOD_FLAG_WIN);
     assert_eq!(alias.vk, 0x25);
 
-    // Reject modifier-less or malformed bindings
+    // Reject modifier-less normal keys or malformed bindings.
     assert_eq!(KeyBinding::parse("P"), None);
-    assert_eq!(KeyBinding::parse("Win+P+Q"), None);
+    assert_eq!(KeyBinding::parse("Fn+P+Q"), None);
     assert_eq!(KeyBinding::parse(""), None);
+}
+
+#[test]
+fn compact_defaults_use_jetbrains_mono_nerd_font_10px() {
+    let cfg = Config::default();
+    assert_eq!(cfg.font.family, "JetBrains Mono Nerd Font");
+    assert_eq!(cfg.font.title_size, 10);
+    assert_eq!(cfg.font.button_size, 10);
+    assert_eq!(cfg.font.search_size, 10);
+    assert_eq!(cfg.font.list_size, 10);
+    assert_eq!(cfg.position.width, 300);
+    assert_eq!(cfg.position.title_bar_height, 20);
+    assert_eq!(cfg.position.button_height, 20);
+}
+
+#[test]
+fn browser_tab_matching_targets_only_playing_music_tab() {
+    assert!(is_browser_window_title(
+        "Wikipedia, the free encyclopedia - Vivaldi"
+    ));
+    assert!(is_browser_window_title("YouTube Music - Google Chrome"));
+    assert!(!is_browser_window_title("Notepad"));
+
+    let tabs = vec![
+        "Wikipedia, the free encyclopedia".to_string(),
+        "Katachi | Made In Abyss Manga Music Video - YouTube Music".to_string(),
+        "GitHub - music-control".to_string(),
+    ];
+
+    // Matches the exact background YouTube Music tab, never Wikipedia.
+    assert_eq!(
+        find_matching_tab_index(&tabs, "Katachi", MusicDomain::YouTubeMusic),
+        Some(1)
+    );
+
+    // Falls back to domain keyword when track title is empty.
+    assert_eq!(
+        find_matching_tab_index(&tabs, "", MusicDomain::YouTubeMusic),
+        Some(1)
+    );
+
+    // Returns None when no matching music tab exists (never closes unrelated tabs).
+    let non_music_tabs = vec![
+        "Wikipedia, the free encyclopedia".to_string(),
+        "Rust Documentation".to_string(),
+    ];
+    assert_eq!(
+        find_matching_tab_index(&non_music_tabs, "", MusicDomain::SoundCloud),
+        None
+    );
 }
 
 // ============================================================================
